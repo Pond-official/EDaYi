@@ -305,43 +305,68 @@ export function GradeOfflineBanner(onHeight: (vp: number) => void, onLogin: () =
   })
 }
 
-/** 学期筛选行参数（单参对象按引用传递） */
-export interface GradeTermFilterRowParams {
-  /** 学期选项 */
+/** 单个筛选下拉参数（选项/选中索引/显示文本/选中回调） */
+export interface GradeFilterItemParams {
+  /** 下拉选项 */
   options: SelectOption[];
   /** 当前选中索引 */
   selectedIndex: number;
   /** 当前选中展示文本 */
   selectedLabel: string;
-  /** 选中回调（回传选中的学期索引） */
+  /** 选中回调（回传选中的选项索引） */
   onSelect: (index: number) => void;
 }
 
-/** 学期筛选行（自 GradeView 拆出；onSelect 回传选中的学期索引） */
+/** 成绩筛选行参数（单参对象按引用传递）：学期 + 课程性质 + 考核方式三组下拉 */
+export interface GradeFilterRowParams {
+  term: GradeFilterItemParams;
+  nature: GradeFilterItemParams;
+  examType: GradeFilterItemParams;
+}
+
+/** 单个筛选下拉：标签 + Select（样式与培养计划页筛选保持一致） */
 @Builder
-export function GradeTermFilterRow(params: GradeTermFilterRowParams) {
-  Row({ space: 10 }) {
-    Text('学期')
-      .fontSize(13)
-      .fontColor($r('sys.color.ohos_id_color_text_secondary'))
-    Select(params.options)
-      .selected(params.selectedIndex)
-      .value(params.selectedLabel)
-      .font({ size: 13 })
-      .fontColor($r('sys.color.ohos_id_color_text_primary'))
-      .optionFont({ size: 13 })
-      .optionFontColor($r('sys.color.ohos_id_color_text_primary'))
-      .selectedOptionFontColor($r('sys.color.ohos_id_color_text_primary_activated'))
-      .selectedOptionBgColor($r('sys.color.ohos_id_color_button_normal'))
-      .optionWidth(232)
-      .onSelect((index: number) => {
-        params.onSelect(index);
-      })
+export function GradeFilterSelect(label: string, item: GradeFilterItemParams) {
+  Text(label)
+    .fontSize(13)
+    .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+  Select(item.options)
+    .selected(item.selectedIndex)
+    .value(item.selectedLabel)
+    .font({ size: 13 })
+    .fontColor($r('sys.color.ohos_id_color_text_primary'))
+    .optionFont({ size: 13 })
+    .optionFontColor($r('sys.color.ohos_id_color_text_primary'))
+    .selectedOptionFontColor($r('sys.color.ohos_id_color_text_primary_activated'))
+    .selectedOptionBgColor($r('sys.color.ohos_id_color_button_normal'))
+    .optionWidth(232)
+    .onSelect((index: number) => {
+      item.onSelect(index);
+    })
+}
+
+/** 成绩筛选行：学期 + 课程性质 + 考核方式三组下拉（与培养计划页筛选保持一致；onSelect 回传选中的选项索引） */
+@Builder
+export function GradeFilterRow(params: GradeFilterRowParams) {
+  Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+    Row({ space: 6 }) {
+      GradeFilterSelect('学期', params.term)
+    }
+    .alignItems(VerticalAlign.Center)
+    .margin({ right: 12, bottom: 4 })
+    Row({ space: 6 }) {
+      GradeFilterSelect('课程性质', params.nature)
+    }
+    .alignItems(VerticalAlign.Center)
+    .margin({ right: 12, bottom: 4 })
+    Row({ space: 6 }) {
+      GradeFilterSelect('考核方式', params.examType)
+    }
+    .alignItems(VerticalAlign.Center)
+    .margin({ bottom: 4 })
   }
   .width('100%')
   .margin({ top: 16, bottom: 4 })
-  .alignItems(VerticalAlign.Center)
-  .geometryTransition('grade-term')
   .transition(cardEnterEffect(180))
 }
 
