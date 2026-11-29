@@ -161,6 +161,10 @@ export class EhallRepository {
     EhallRepository.currentLoad = load;
     load.then((ok: boolean) => {
       EhallRepository.currentLoad = null;
+    }).catch((error: BusinessError) => {
+      // 兜底：runStatsLoad 守卫外意外抛出时清空单飞句柄，避免 refreshStats 永久锁死
+      EhallRepository.currentLoad = null;
+      AppLog.error(DOMAIN, TAG, 'stats load unexpected reject: %{public}s', `${error}`);
     });
     return load;
   }
@@ -228,7 +232,7 @@ export class EhallRepository {
       AppStorage.setOrCreate<string>('jwEcardBalance', balanceText);
       AppStorage.setOrCreate<number>('jwLoanCount', loanCount);
       EhallRepository.saveCache(balanceText, loanCount);
-      AppLog.info(DOMAIN, TAG, 'stats ok: balance=%{public}s loans=%{public}d', balanceText, loanCount);
+      AppLog.info(DOMAIN, TAG, 'stats ok: balance=%{private}s loans=%{private}d', balanceText, loanCount);
       return true;
     } catch (error) {
       const message: string = `${error}`;

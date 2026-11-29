@@ -152,9 +152,9 @@ export struct ZcpView {
       const err: Error = error as Error;
       const message: string = err.message ?? `${err}`;
       if (message.indexOf(ZCP_SESSION_INVALID_ERROR) >= 0) {
-        // CAS 会话已过期：清除会话标记与跨域就绪集，下次获取重新走隐藏 Web 换票
+        // CAS 会话已过期：仅失效 xgfw 单域就绪标记（不清其他域、不取消在途换票），下次获取重新走隐藏 Web 换票
         ZcpRepository.clearSession();
-        CrossDomainSession.reset();
+        CrossDomainSession.invalidate(DOMAIN_XGFW.key);
       }
       if (this.result !== null) {
         // 已在展示数据（缓存回放）时刷新失败保持现状
@@ -248,9 +248,20 @@ export struct ZcpView {
     }
   }
 
-  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度与方向判定（display 快照可能滞后） */
+  /** 组件销毁标志：bind 回调晚于 aboutToDisappear 到达时不再注册窗口监听，防监听泄漏 */
+  private destroyed: boolean = false;
+
+  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度与方向判定（display 快照可能滞后）；
+   *  异步回调前组件已销毁（destroyed）则不再注册，避免监听泄漏到已销毁组件 */
   private bindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
+      if (this.destroyed) {
+        return;
+      }
       const rect: window.Rect = win.getWindowProperties().windowRect;
       this.applyWindowSize(rect.width, rect.height);
       win.on('windowSizeChange', this.onWinSizeChanged);
@@ -258,9 +269,14 @@ export struct ZcpView {
     });
   }
 
-  /** 解绑窗口尺寸变化监听 */
+  /** 解绑窗口尺寸变化监听（getHostContext 为弃用全局 getContext 的替代） */
   private unbindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    this.destroyed = true;
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
       win.off('windowSizeChange', this.onWinSizeChanged);
     }).catch(() => {
     });

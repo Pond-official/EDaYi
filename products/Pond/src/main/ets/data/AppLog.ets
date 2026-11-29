@@ -14,7 +14,8 @@ export class LogEntry {
 
 /**
  * 应用日志器：与 hilog 同签名（domain, tag, format, ...args），
- * 写入 hilog 的同时把格式化后的日志存入内存环形缓冲，
+ * 格式串与参数按原样透传 hilog（保留 %{private}s 私有化语义，PII 在系统日志脱敏），
+ * 同时把格式化后的完整文本存入内存环形缓冲，
  * 供开发者选项"应用日志"实时查看与复制导出。
  */
 export class AppLog {
@@ -28,27 +29,25 @@ export class AppLog {
   private static pendingNotify: boolean = false;
 
   static debug(domain: number, tag: string, format: string, ...args: Object[]): void {
-    const message: string = AppLog.formatMessage(format, args);
-    hilog.debug(domain, tag, '%{public}s', message);
-    AppLog.push('D', tag, message);
+    // hilog 按原格式串透传：保留调用点 %{private}s 私有化语义（PII 在系统日志中脱敏）；
+    // 内存环形缓冲仍存格式化全文，开发者选项"应用日志"查看不受影响
+    hilog.debug(domain, tag, format, ...args);
+    AppLog.push('D', tag, AppLog.formatMessage(format, args));
   }
 
   static info(domain: number, tag: string, format: string, ...args: Object[]): void {
-    const message: string = AppLog.formatMessage(format, args);
-    hilog.info(domain, tag, '%{public}s', message);
-    AppLog.push('I', tag, message);
+    hilog.info(domain, tag, format, ...args);
+    AppLog.push('I', tag, AppLog.formatMessage(format, args));
   }
 
   static warn(domain: number, tag: string, format: string, ...args: Object[]): void {
-    const message: string = AppLog.formatMessage(format, args);
-    hilog.warn(domain, tag, '%{public}s', message);
-    AppLog.push('W', tag, message);
+    hilog.warn(domain, tag, format, ...args);
+    AppLog.push('W', tag, AppLog.formatMessage(format, args));
   }
 
   static error(domain: number, tag: string, format: string, ...args: Object[]): void {
-    const message: string = AppLog.formatMessage(format, args);
-    hilog.error(domain, tag, '%{public}s', message);
-    AppLog.push('E', tag, message);
+    hilog.error(domain, tag, format, ...args);
+    AppLog.push('E', tag, AppLog.formatMessage(format, args));
   }
 
   /** 当前缓冲条数 */

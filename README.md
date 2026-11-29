@@ -15,14 +15,14 @@
 | 选课 | 独立选课账号、轮次切换、课程检索、提交选课、已选查询，凭据加密存储 |
 | 图书借阅 | 当前借阅（应还日期、逾期标记、一键续借）与借阅历史，支持下拉刷新；每次进入实时拉取 |
 | 期末倒计时 | 按科目设置考试时间（精确到分钟，可从培养计划补录考查课）；可经系统分享面板发给其他设备，也能接收他人分享的考试时间一键导入 |
-| 设置 | 上课提醒（系统通知 / 日历代理可选）、桌面课表小卡（到点后自动显示明日课程，时间可自定义）、个性化背景（跟随系统 / 纯白 / 图库图片）、隐私三档（标准 / 限制 / 严格）、缓存清理、关于 |
+| 设置 | 上课提醒（系统通知 / 日历代理可选）、桌面课表小卡（到点后自动显示明日课程，时间可自定义）、隐私三档（标准 / 限制 / 严格）、缓存清理、关于 |
 | 桌面卡片 | 课表卡片（今天 / 明天、单周 / 双周，按周一锚点自动推进周次）、多科目期末倒计时卡片，无需打开应用即可查看 |
 
 ## 技术栈
 
 - **HarmonyOS** / ArkTS / ArkUI（Stage 模型）
-- **hvigor** 构建体系，**hypium** 单元测试（107 用例）
-- 原生能力：Asset 凭据存储、通知 / 代理提醒、日历读写、服务卡片 Form、ArkWeb 隐藏页面换票、跨域 SSO 会话、Share Kit 系统分享、图库选图
+- **hvigor** 构建体系，**hypium** 单元测试（120 用例）
+- 原生能力：Asset 凭据存储、通知 / 代理提醒、日历遗留账户清理、服务卡片 Form、ArkWeb 隐藏页面换票、跨域 SSO 会话、Share Kit 系统分享
 - 冷启动优化：非首屏模块按需加载、登录后并行预载、Web 宿主延迟挂载
 - 动画：卡片级联上滑入场（360ms EaseOut 错峰）、全页滚动回弹、页签切换渐入
 - 适配手机 / 折叠屏 / 平板，横屏双列布局，深浅色主题跟随系统
@@ -54,7 +54,7 @@ products/Pond/                主应用模块
     examshareability/         分享接收 Ability（内容经 Share Kit 详情页导入）
     theme/                    具名颜色常量（视图层禁硬编码 hex）
     constants/                路由 / 常量 / 状态键登记
-  src/test/                   单元测试（107 用例）
+    src/test/                   单元测试（120 用例）
 common/                       公共 HAR 模块（断点系统）
 scripts/verify.ps1            提交前三关卡校验脚本
 tools/check_storage_keys.mjs  状态键契约校验
@@ -89,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 
 1. **状态键契约校验**：`@StorageProp` 等装饰器状态键必须先在 `constants/StorageKeys.ets` 登记；
 2. **Code Linter**：Error 级问题拦截，Warning 仅报告；
-3. **单元测试**：hypium 107 用例全过。
+3. **单元测试**：hypium 120 用例全过。
 
 ## 权限说明
 
@@ -97,8 +97,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 |---|---|
 | `ohos.permission.INTERNET` | 访问教务、选课、学工、门户与图书馆接口 |
 | `ohos.permission.PUBLISH_AGENT_REMINDER` | 发布后台代理提醒，应用退出后仍能按时通知上课 |
-| `ohos.permission.HDR_BRIGHTNESS` | 顶部沉浸光感材质的亮度调制 |
-| `ohos.permission.READ_CALENDAR` / `WRITE_CALENDAR` | 仅在用户开启「日历代理提醒」时写入课程日程，或清理历史遗留的日历账户 |
+| `ohos.permission.READ_CALENDAR` / `WRITE_CALENDAR` | 清理历史遗留的日历账户（写入课程日程功能规划中） |
 
 ## 应用数据获取流程
 
@@ -142,7 +141,6 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 - **离线缓存归属校验**：缓存记录归属学号与会话标识，回放前校验——换账号登录或退出登录后不再回放上一账号的离线数据，宁可空态提示重新登录；
 - **不落盘的数据**：图书借阅明细与综测评分明细仅存在于内存，JWT 随进程结束失效，每次进入页面重新拉取；
 - **离线态可感知**：数据来自离线缓存时页面顶部显示醒目横幅，可一键重登或重试刷新；
-- **本地背景**：从图库选择的背景图复制到应用沙箱保存，仅用于渲染页面，不会上传；
 - **分享内容克制**：分享出去的只有课程名与考试时间，不含学号、成绩等个人信息；严格隐私模式下导入的考试时间不落盘；
 - **日志**：应用内行为日志仅存内存环形缓冲，随进程销毁，不写入磁盘。
 

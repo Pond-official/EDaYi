@@ -47,15 +47,23 @@ export class ReminderScheduler {
   private static scheduling: boolean = false;
   /** 在途期间又有重建请求时置位，完成后合并补跑一次 */
   private static scheduleQueued: boolean = false;
+  /** 排队请求挂起的最新参数：补跑按最后一次请求的课表/学期重建（首次参数可能已陈旧） */
+  private static pendingCells: ScheduleCellInfo[] = [];
+  private static pendingTerm: TermStatus | null = null;
+  private static pendingContext: common.UIAbilityContext | null = null;
 
   /**
-   * 重建上课提醒（单飞守卫）：在途时合并后来的请求为一次补跑，
-   * 避免两路并发重建互相取消对方刚发布的提醒或重复写入。
-   */
+    * 重建上课提醒（单飞守卫）：在途时合并后来的请求为一次补跑，
+    * 避免两路并发重建互相取消对方刚发布的提醒或重复写入；
+    * 补跑使用排队期间最后一次请求的参数（新课表不丢失、已删课程不误发）。
+    */
   static async schedule(cells: ScheduleCellInfo[], term: TermStatus,
     context: common.UIAbilityContext | null): Promise<void> {
     if (ReminderScheduler.scheduling) {
       ReminderScheduler.scheduleQueued = true;
+      ReminderScheduler.pendingCells = cells;
+      ReminderScheduler.pendingTerm = term;
+      ReminderScheduler.pendingContext = context;
       return;
     }
     ReminderScheduler.scheduling = true;
@@ -65,7 +73,15 @@ export class ReminderScheduler {
       ReminderScheduler.scheduling = false;
       if (ReminderScheduler.scheduleQueued) {
         ReminderScheduler.scheduleQueued = false;
-        await ReminderScheduler.schedule(cells, term, context);
+        const queuedCells: ScheduleCellInfo[] = ReminderScheduler.pendingCells;
+        const queuedTerm: TermStatus | null = ReminderScheduler.pendingTerm;
+        const queuedContext: common.UIAbilityContext | null = ReminderScheduler.pendingContext;
+        ReminderScheduler.pendingCells = [];
+        ReminderScheduler.pendingTerm = null;
+        ReminderScheduler.pendingContext = null;
+        if (queuedTerm !== null) {
+          await ReminderScheduler.schedule(queuedCells, queuedTerm, queuedContext);
+        }
       }
     }
   }
@@ -295,7 +311,7 @@ export class ReminderScheduler {
     };
     notificationManager.publish(request)
       .then(() => {
-        AppLog.info(DOMAIN, TAG, 'notification published: %{public}d %{public}s',
+        AppLog.info(DOMAIN, TAG, 'notification published: %{public}d %{private}s',
           notifyId, occurrence.courseName);
       })
       .catch((error: BusinessError) => {

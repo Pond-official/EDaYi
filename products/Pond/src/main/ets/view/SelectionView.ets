@@ -25,6 +25,8 @@ export struct SelectionView {
   @StorageProp('jwForegroundTick') @Watch('onForegroundTick') foregroundTick: number = 0;
   /** 是否已登录选课系统（凭证仅内存态，冷启动后为 false） */
   @State loggedIn: boolean = false;
+  /** 隐私模式：严格模式切换会清除内存选课会话（PrivacyController.clearStrictData），本页签常驻不销毁需显式同步回登录面板 */
+  @StorageProp('jwPrivacyMode') @Watch('onPrivacyModeChanged') privacyMode: string = 'standard';
   /** 回到登录页的重置信号：递增触发 SelectionLoginPanel 重置提示并换新验证码 */
   @State loginResetTick: number = 0;
   /** 回到登录页时要展示的提示（会话过期原因等，空串不覆盖） */
@@ -78,6 +80,13 @@ export struct SelectionView {
     this.batches = this.batches.slice();
   }
 
+  /** 隐私模式切换：严格模式已清除选课会话（PrivacyController），本页若仍显示已登录态则回登录面板 */
+  private onPrivacyModeChanged(): void {
+    if (this.privacyMode === 'strict' && this.loggedIn) {
+      this.backToLogin('严格隐私模式已清除选课登录状态');
+    }
+  }
+
   private contentMaxWidth(): number {
     return this.currentBreakpoint === 'sm' ? 600 : 1000;
   }
@@ -111,18 +120,34 @@ export struct SelectionView {
     }
   }
 
-  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度（display 快照可能滞后） */
+  /** 组件销毁标志：bind 回调晚于 aboutToDisappear 到达时不再注册窗口监听，防监听泄漏 */
+  private destroyed: boolean = false;
+
+  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度（display 快照可能滞后）；
+   *  异步回调前组件已销毁（destroyed）则不再注册，避免监听泄漏到已销毁组件 */
   private bindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
+      if (this.destroyed) {
+        return;
+      }
       this.applyWindowHeightPx(win.getWindowProperties().windowRect.height);
       win.on('windowSizeChange', this.onWinSizeChanged);
     }).catch(() => {
     });
   }
 
-  /** 解绑窗口尺寸变化监听 */
+  /** 解绑窗口尺寸变化监听（getHostContext 为弃用全局 getContext 的替代） */
   private unbindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    this.destroyed = true;
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
       win.off('windowSizeChange', this.onWinSizeChanged);
     }).catch(() => {
     });

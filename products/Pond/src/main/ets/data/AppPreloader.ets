@@ -73,9 +73,9 @@ export class AppPreloader {
     } catch (error) {
       const message: string = `${error}`;
       if (message.indexOf(ZCP_SESSION_INVALID_ERROR) >= 0) {
-        // CAS 会话已过期：清除会话标记与跨域就绪集，综评页签激活时重新换票
+        // CAS 会话已过期：仅失效 xgfw 单域就绪标记（预载并行时 ehall/libsp 不受牵连），综评页签激活时重新换票
         ZcpRepository.clearSession();
-        CrossDomainSession.reset();
+        CrossDomainSession.invalidate(DOMAIN_XGFW.key);
       }
       AppLog.warn(DOMAIN, TAG, 'preload zcp failed: %{public}s', message);
     }

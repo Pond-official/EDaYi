@@ -82,9 +82,9 @@ struct Index {
   /** 降级分支页签栏沉浸光感材质（随光效颜色自定义重建） */
   @State barMaterial: uiMaterial.ImmersiveMaterial | undefined = undefined;
   tabLabels: string[] = ['首页', '成绩', '综评', '选课'];
-  /** 页签内容重建分支：每次激活已访问页签时翻转，强制视图重建以重播级联入场（TabContent 懒加载只构建一次，转场仅首次激活播放） */
-  @State tabFresh: boolean[] = [false, false, false, false];
-  /** 页签是否已被激活过（首页启动即激活）：首次激活走懒加载入场，之后激活靠翻转重建重播 */
+  /** 已访问页签再次激活的重播起始态（true=整页透明+轻下移）：不销毁组件，animateTo 恢复常态重播渐入，页签内 @State（周次/筛选/搜索词等）跨切换完整保留 */
+  @State tabEnterHidden: boolean[] = [false, false, false, false];
+  /** 页签是否已被激活过（首页启动即激活）：首次激活走懒加载级联入场，之后激活整页轻量重播 */
   private tabVisited: boolean[] = [true, false, false, false];
   private readonly hdsTabsController: HdsTabsController = new HdsTabsController();
   private readonly tabsController: TabsController = new TabsController();
@@ -197,14 +197,25 @@ struct Index {
     AppStorage.setOrCreate<boolean>('jwZcpTabActive', this.currentTabIndex === TAB_INDEX_ZCP);
   }
 
-  /** 页签选中（HDS/悬浮/普通底栏共用）：已访问页签翻转重建分支重播级联渐入，首次激活仅记录（懒加载自带入场） */
+  /** 页签选中（HDS/悬浮/普通底栏共用）：已访问页签整页轻量重播渐入（组件不销毁、状态保留），首次激活仅记录（懒加载自带级联入场） */
   private onTabSelected(index: number): void {
     if (this.tabVisited[index]) {
-      this.tabFresh[index] = !this.tabFresh[index];
+      this.replayTabEntrance(index);
     } else {
       this.tabVisited[index] = true;
     }
     this.currentTabIndex = index;
+  }
+
+  /** 已访问页签再次激活：整页透明+轻下移起始态经 animateTo 300ms EaseOut 恢复常态，与 Tabs 300ms 切换转场并行重播渐入；
+   *  组件不销毁（各页签 @State 跨切换保留）；起始态先延时 32ms 渲染一帧提交，保证动画从起始态起算 */
+  private replayTabEntrance(index: number): void {
+    this.tabEnterHidden[index] = true;
+    setTimeout(() => {
+      this.getUIContext().animateTo({ duration: 300, curve: Curve.EaseOut }, () => {
+        this.tabEnterHidden[index] = false;
+      });
+    }, 32);
   }
 
   /** 右上角设置入口顶部边距（vp）：沉浸式全屏下叠加状态栏避让区，保持与原视觉位置一致 */
@@ -313,45 +324,37 @@ struct Index {
   }
 
   /** 四个页签页（HDS/悬浮/普通三种底栏共用）：TabContent 顶部安全区扩展，配合视图内顶部材质条上扩覆盖状态栏。
-   * 视图置于 tabFresh 翻转分支内：每次激活已访问页签时分支互换强制重建，重播级联渐入（左右切换叠加，同图书借阅页入场）。 */
+    * 页签内容常驻不销毁：@State 状态跨切换保留；已访问页签再次激活由 tabEnterHidden 驱动整页轻量重播渐入（透明度+上移恢复）。 */
   @Builder
   tabPages() {
     TabContent() {
-      if (this.tabFresh[0]) {
-        HomeView()
-      } else {
-        HomeView()
-      }
+      HomeView()
+        .opacity(this.tabEnterHidden[0] ? 0 : 1)
+        .translate({ y: this.tabEnterHidden[0] ? 18 : 0 })
     }
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .tabBar(new BottomTabBarStyle(this.tabSymbol(0), this.tabLabels[0]))
 
     TabContent() {
-      if (this.tabFresh[1]) {
-        GradeView()
-      } else {
-        GradeView()
-      }
+      GradeView()
+        .opacity(this.tabEnterHidden[1] ? 0 : 1)
+        .translate({ y: this.tabEnterHidden[1] ? 18 : 0 })
     }
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .tabBar(new BottomTabBarStyle(this.tabSymbol(1), this.tabLabels[1]))
 
     TabContent() {
-      if (this.tabFresh[2]) {
-        ZcpView()
-      } else {
-        ZcpView()
-      }
+      ZcpView()
+        .opacity(this.tabEnterHidden[2] ? 0 : 1)
+        .translate({ y: this.tabEnterHidden[2] ? 18 : 0 })
     }
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .tabBar(new BottomTabBarStyle(this.tabSymbol(2), this.tabLabels[2]))
 
     TabContent() {
-      if (this.tabFresh[3]) {
-        SelectionView()
-      } else {
-        SelectionView()
-      }
+      SelectionView()
+        .opacity(this.tabEnterHidden[3] ? 0 : 1)
+        .translate({ y: this.tabEnterHidden[3] ? 18 : 0 })
     }
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .tabBar(new BottomTabBarStyle(this.tabSymbol(3), this.tabLabels[3]))

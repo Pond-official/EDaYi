@@ -270,9 +270,20 @@ export struct GradeView {
     }
   }
 
-  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度与方向判定（display 快照可能滞后） */
+  /** 组件销毁标志：bind 回调晚于 aboutToDisappear 到达时不再注册窗口监听，防监听泄漏 */
+  private destroyed: boolean = false;
+
+  /** 绑定主窗口尺寸变化：旋转后以窗口事件数据刷新 Refresh 高度与方向判定（display 快照可能滞后）；
+   *  异步回调前组件已销毁（destroyed）则不再注册，避免监听泄漏到已销毁组件 */
   private bindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
+      if (this.destroyed) {
+        return;
+      }
       const rect: window.Rect = win.getWindowProperties().windowRect;
       this.applyWindowSize(rect.width, rect.height);
       win.on('windowSizeChange', this.onWinSizeChanged);
@@ -280,9 +291,14 @@ export struct GradeView {
     });
   }
 
-  /** 解绑窗口尺寸变化监听 */
+  /** 解绑窗口尺寸变化监听（getHostContext 为弃用全局 getContext 的替代） */
   private unbindWindowHeight(): void {
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+    this.destroyed = true;
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    window.getLastWindow(ctx).then((win: window.Window) => {
       win.off('windowSizeChange', this.onWinSizeChanged);
     }).catch(() => {
     });

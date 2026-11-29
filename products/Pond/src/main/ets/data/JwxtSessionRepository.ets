@@ -213,6 +213,15 @@ export class JwxtSessionRepository {
         JwxtSessionRepository.pendingReload = false;
         JwxtSessionRepository.reload();
       }
+    }).catch((error: BusinessError) => {
+      // 兜底：runLoadCycle 守卫外的尾部任务（持久化/提醒重建）意外抛出时，
+      // 清理单飞句柄并补跑排队请求，避免 currentLoad 永不清空锁死后续加载
+      JwxtSessionRepository.currentLoad = null;
+      AppLog.error(DOMAIN, TAG, 'load cycle unexpected reject: %{public}s', `${error}`);
+      if (JwxtSessionRepository.pendingReload) {
+        JwxtSessionRepository.pendingReload = false;
+        JwxtSessionRepository.reload();
+      }
     });
     return load;
   }
@@ -453,7 +462,7 @@ export class JwxtSessionRepository {
       if (userRaw.datas?.userName !== undefined && student.name.length === 0) {
         student.name = userRaw.datas.userName;
       }
-      AppLog.info(DOMAIN, TAG, 'step: student %{public}s pyfadm=%{public}s', student.name, pyfadm);
+      AppLog.info(DOMAIN, TAG, 'step: student %{private}s pyfadm=%{public}s', student.name, pyfadm);
 
       const scheduleText: string =
         await postForm(JW_SCHEDULE_DETAIL, 'XNXQDM=' + termCode + '&XQDM=1');
