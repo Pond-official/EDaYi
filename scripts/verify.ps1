@@ -50,6 +50,15 @@ if ($failed) { exit 1 }
 
 # ---- Gate 2: Code Linter (Error severity gate, warnings report-only) -------
 Write-Step 'Gate 2/3: DevEco Code Linter (code-linter.json5)'
+if (-not (Get-Command devecocli -ErrorAction SilentlyContinue)) {
+  # devecocli is a DevEco Code CLI extra, not part of DevEco Studio itself:
+  # machines without it would otherwise abort here and Gate 3 would never run.
+  if ($env:VERIFY_STRICT -eq '1') {
+    Write-Bad 'devecocli not found on PATH (VERIFY_STRICT=1 treats this as fatal)'
+    exit 1
+  }
+  Write-Host '[SKIP] Code Linter (devecocli not found on PATH; set VERIFY_STRICT=1 to enforce)' -ForegroundColor Yellow
+} else {
 $lintJson = Join-Path $env:TEMP "verify-lint-$PID.json"
 if (Test-Path $lintJson) { Remove-Item $lintJson -Force }
 & devecocli check lint --format json --output-path $lintJson
@@ -87,6 +96,7 @@ if ($lintErrors.Count -gt 0) {
   Write-Ok 'Code Linter (no new errors)'
 }
 if ($failed) { exit 1 }
+}
 
 # ---- Gate 3: unit tests (hypium, Pond module) ------------------------------
 Write-Step 'Gate 3/3: unit tests (hypium, module Pond)'
