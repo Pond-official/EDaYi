@@ -1,4 +1,5 @@
 import { display, window } from '@kit.ArkUI';
+import { safeShowToast } from '../utils/Toast';
 import { ZcpIndicator, ZcpResult } from '../model/ZcpModels';
 import { ZcpRepository, ZCP_SESSION_INVALID_ERROR } from '../data/ZcpRepository';
 import { FrostBand, FROST_BAND_HEIGHT, frostTopInsetVp } from './FrostBand';
@@ -110,10 +111,7 @@ export struct ZcpView {
   private doRefresh(): void {
     this.isRefreshing = false;
     if (this.dataMode !== 'online') {
-      try {
-        this.getUIContext().getPromptAction().showToast({ message: '请先登录教务系统后再刷新', duration: 1500 });
-      } catch (error) {
-      }
+      safeShowToast(this.getUIContext(), '请先登录教务系统后再刷新');
       return;
     }
     if (this.phase === 'bootstrap' || this.phase === 'loading') { return; }

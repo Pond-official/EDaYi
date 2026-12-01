@@ -1,4 +1,5 @@
 import { display, window } from '@kit.ArkUI';
+import { safeShowToast } from '../utils/Toast';
 import { CourseListResult, SelectionBatch, SelectionCourse, SelectionOutcome, SelectedCourse } from '../model/SelectionModels';
 import { SelectionRepository, SESSION_INVALID_ERROR } from '../data/SelectionRepository';
 import { FrostBand, frostTopInsetVp } from './FrostBand';
@@ -229,11 +230,7 @@ export struct SelectionView {
   private doRefresh(): void {
     if (!this.loggedIn) {
       this.isRefreshing = false;
-      try {
-        this.getUIContext().getPromptAction()
-          .showToast({ message: '请先登录选课系统后再刷新', duration: 1500 });
-      } catch (error) {
-      }
+      safeShowToast(this.getUIContext(), '请先登录选课系统后再刷新');
       return;
     }
     this.refreshAll().then(() => {

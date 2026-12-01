@@ -1,4 +1,5 @@
 import { display, window } from '@kit.ArkUI';
+import { safeShowToast } from '../utils/Toast';
 import { GradeCategory, GradeEntry } from '../model/JwModels';
 import { JwxtRepository } from '../data/JwxtRepository';
 import { FrostBand, FROST_BAND_HEIGHT, frostTopInsetVp } from './FrostBand';
@@ -383,21 +384,13 @@ export struct GradeView {
   private doRefresh(): void {
     if (this.dataMode !== 'online') {
       this.isRefreshing = false;
-      try {
-        this.getUIContext().getPromptAction()
-          .showToast({ message: '请先登录教务系统后再刷新', duration: 1500 });
-      } catch (error) {
-      }
+      safeShowToast(this.getUIContext(), '请先登录教务系统后再刷新');
       return;
     }
     JwxtRepository.reload().then((ok: boolean) => {
       this.isRefreshing = false;
       if (!ok) {
-        try {
-          this.getUIContext().getPromptAction()
-            .showToast({ message: '刷新失败，请稍后重试', duration: 1500 });
-        } catch (error) {
-        }
+        safeShowToast(this.getUIContext(), '刷新失败，请稍后重试');
       }
     });
   }

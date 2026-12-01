@@ -1,4 +1,5 @@
 ﻿import { FinalExamEntry, ScheduleCellInfo, StudentProfile, TermStatus } from '../model/JwModels';
+import { safeShowToast } from '../utils/Toast';
 import { JwxtRepository } from '../data/JwxtRepository';
 import { EhallRepository } from '../data/EhallRepository';
 import { AppPreloader } from '../data/AppPreloader';
@@ -328,11 +329,7 @@ export struct HomeView {
   private doRefresh(): void {
     if (this.dataMode !== 'online') {
       this.isRefreshing = false;
-      try {
-        this.getUIContext().getPromptAction()
-          .showToast({ message: '请先登录教务系统后再刷新', duration: 1500 });
-      } catch (error) {
-      }
+      safeShowToast(this.getUIContext(), '请先登录教务系统后再刷新');
       return;
     }
     JwxtRepository.reload().then((ok: boolean) => {
@@ -340,11 +337,7 @@ export struct HomeView {
       if (ok) {
         EhallRepository.refreshStats();
       } else {
-        try {
-          this.getUIContext().getPromptAction()
-            .showToast({ message: '刷新失败，请稍后重试', duration: 1500 });
-        } catch (error) {
-        }
+        safeShowToast(this.getUIContext(), '刷新失败，请稍后重试');
       }
     });
   }
