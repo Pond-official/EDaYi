@@ -4,6 +4,7 @@ import { display, SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { HdsNavigation, HdsTabs, HdsTabsController, hdsMaterial, SystemMaterialParams } from '@kit.UIDesignKit';
 import { HomeView } from '../view/HomeView';
+import { LIGHT_EFFECT_DEFAULT } from '../theme/AppColors';
 // 非首屏页签视图延迟加载（lazy import）：冷启动不求值其模块图
 // （含 SelectionRepository 的 huks 加密、ZcpView 图表等），首次切页签时才加载（一次性 ~10-50ms）
 import lazy { GradeView } from '../view/GradeView';
@@ -70,7 +71,7 @@ struct Index {
   /** 底部系统导航条避让高度（px）：API 23 以下常规底栏让位系统导航条用（悬浮底栏自带悬浮边距无需让位） */
   @StorageProp('jwSafeBottomPx') safeBottomPx: number = 0;
   /** 底栏光效颜色（开发者选项自定义，#RRGGBB）：变化时重建降级分支页签栏材质（HDS 主路径由状态驱动自动刷新） */
-  @StorageProp('jwLightEffectColor') @Watch('onLightEffectColorChanged') lightEffectColor: string = '#FFFFFF';
+  @StorageProp('jwLightEffectColor') @Watch('onLightEffectColorChanged') lightEffectColor: string = LIGHT_EFFECT_DEFAULT;
   /** 底栏材质档位（开发者选项自定义，ADAPTIVE/EXQUISITE/GENTLE/SMOOTH） */
   @StorageProp('jwMaterialLevel') materialLevel: string = 'ADAPTIVE';
   /** 设备是否具备 HDS 组件能力（UI Design Kit） */

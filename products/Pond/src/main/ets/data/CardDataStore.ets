@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { AppLog } from './AppLog';
+import { LIGHT_EFFECT_DEFAULT } from '../theme/AppColors';
 import { SecureStore } from './SecureStore';
 import { FinalExamEntry } from '../model/JwModels';
 import { ExamDateUtils } from '../utils/ExamDateUtils';
@@ -474,7 +475,7 @@ export class CardDataStore {
 
   /** 读取底栏光效颜色（#RRGGBB 十六进制串，未配置默认白色） */
   static loadLightEffectColor(context: common.Context): string {
-    let color: string = '#FFFFFF';
+    let color: string = LIGHT_EFFECT_DEFAULT;
     try {
       const pref: preferences.Preferences = CardDataStore.store(context);
       const stored: string = CardDataStore.readString(pref, KEY_LIGHT_EFFECT_COLOR);

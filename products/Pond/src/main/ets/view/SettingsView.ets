@@ -1,6 +1,7 @@
 import { JwxtRepository } from '../data/JwxtRepository';
 import { CacheManager } from '../data/CacheManager';
 import { AppLog } from '../data/AppLog';
+import { LIGHT_EFFECT_DEFAULT } from '../theme/AppColors';
 import { ReminderScheduler } from '../data/ReminderScheduler';
 import { CardDataStore } from '../data/CardDataStore';
 import { getContext } from '../net/JwTransport';
@@ -65,7 +66,7 @@ export struct SettingsView {
   /** 开发者选项是否已开启（关于应用内连续点击版本号 5 次后开启） */
   @StorageLink('jwDeveloperMode') developerMode: boolean = false;
   /** 底栏光效颜色（开发者选项自定义，#RRGGBB） */
-  @StorageLink('jwLightEffectColor') lightEffectColor: string = '#FFFFFF';
+  @StorageLink('jwLightEffectColor') lightEffectColor: string = LIGHT_EFFECT_DEFAULT;
   /** 底栏材质档位（开发者选项自定义，ADAPTIVE/EXQUISITE/GENTLE/SMOOTH） */
   @StorageLink('jwMaterialLevel') materialLevel: string = 'ADAPTIVE';
   /** 2*4 课表小卡"晚间显示明日课程"开关 */

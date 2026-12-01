@@ -2,6 +2,8 @@
  * 教务系统（jwxt.dmu.edu.cn）数据模型。
  * 字段依据 2026-10-18 对 jwxt 接口的实测抓包还原。
  */
+import { COURSE_CELL_DEFAULT_BG } from '../theme/AppColors';
+
 export class StudentProfile {
   name: string = '';
   studentId: string = '';
@@ -23,7 +25,7 @@ export class ScheduleCellInfo {
   weekBitmap: string = '';
   startTime: string = '';
   endTime: string = '';
-  colorHex: string = '#E8F3DB';
+  colorHex: string = COURSE_CELL_DEFAULT_BG;
   courseSerialNo: string = '';
 
   /**

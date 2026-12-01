@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { AppLog } from './AppLog';
+import { COURSE_CELL_DEFAULT_BG } from '../theme/AppColors';
 import { CacheManager } from './CacheManager';
 import { CardCellItem, CardDataStore } from './CardDataStore';
 import { PrivacyController } from './PrivacyController';
@@ -302,7 +303,7 @@ export class JwxtCacheStore {
           cell.weekBitmap = item.weekBitmap ?? '';
           cell.startTime = item.startTime ?? '';
           cell.endTime = item.endTime ?? '';
-          cell.colorHex = item.colorHex ?? '#E8F3DB';
+          cell.colorHex = item.colorHex ?? COURSE_CELL_DEFAULT_BG;
           cell.courseSerialNo = item.courseSerialNo ?? '';
           cells.push(cell);
         }

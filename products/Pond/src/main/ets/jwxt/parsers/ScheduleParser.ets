@@ -1,5 +1,6 @@
 import { ScheduleCellInfo, SectionTimeInfo } from '../../model/JwModels';
 import { ScheduleItemRaw, SectionItemRaw } from '../../model/JwRawModels';
+import { COURSE_CELL_DEFAULT_BG } from '../../theme/AppColors';
 import { firstSegment, weeksPart, teacherPart } from './TextSplit';
 
 export function parseScheduleCells(items?: ScheduleItemRaw[]): ScheduleCellInfo[] {
@@ -20,7 +21,7 @@ export function parseScheduleCells(items?: ScheduleItemRaw[]): ScheduleCellInfo[
     cell.startTime = item.beginTime ?? '';
     cell.endTime = item.endTime ?? '';
     cell.location = firstSegment(item.placeName ?? '', ';');
-    cell.colorHex = item.color ?? '#E8F3DB';
+    cell.colorHex = item.color ?? COURSE_CELL_DEFAULT_BG;
     cell.courseSerialNo = item.courseSerialNo ?? '';
     const wt: string = item.weeksAndTeachers ?? '';
     cell.weeksText = weeksPart(wt);

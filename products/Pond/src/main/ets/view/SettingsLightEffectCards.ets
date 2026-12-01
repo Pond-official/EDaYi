@@ -8,7 +8,7 @@ import { GRADE_GOOD_BG, GRADE_GOOD_TEXT, TAG_DEFAULT_BG } from '../theme/AppColo
 
 /** 光效颜色预设（#RRGGBB 十六进制串） */
 export class LightEffectPresets {
-  /** 预设色板：白/淡蓝/系统蓝/青绿/青/紫/粉/橙/绿 */
+  /** 预设色板：白/淡蓝/系统蓝/青绿/青/紫/粉/橙/绿（展示数据而非 UI 色板，按工单 #7 约定保留字面量，不收入 AppColors） */
   static readonly COLORS: string[] = [
     '#FFFFFF', '#87C8FF', '#007DFF', '#40C4FF',
     '#39C5BB', '#7C4DFF', '#FF80AB', '#FFB74D', '#69F0AE'
