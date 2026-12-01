@@ -16,6 +16,7 @@ import crossDomainSessionTest from './CrossDomainSession.test';
 import softTimeoutTest from './SoftTimeout.test';
 import cardBinderTest from './CardBinder.test';
 import formRegistryTest from './FormRegistry.test';
+import settingsExamLogicTest from './SettingsExamLogic.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -36,4 +37,5 @@ export default function testsuite() {
   softTimeoutTest();
   cardBinderTest();
   formRegistryTest();
+  settingsExamLogicTest();
 }
