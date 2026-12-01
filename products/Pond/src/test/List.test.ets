@@ -14,6 +14,8 @@ import termWeekUtilsTest from './TermWeekUtils.test';
 import aesGcmTest from './AesGcm.test';
 import crossDomainSessionTest from './CrossDomainSession.test';
 import softTimeoutTest from './SoftTimeout.test';
+import cardBinderTest from './CardBinder.test';
+import formRegistryTest from './FormRegistry.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -32,4 +34,6 @@ export default function testsuite() {
   aesGcmTest();
   crossDomainSessionTest();
   softTimeoutTest();
+  cardBinderTest();
+  formRegistryTest();
 }
