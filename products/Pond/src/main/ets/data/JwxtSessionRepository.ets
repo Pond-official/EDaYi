@@ -13,6 +13,7 @@ import { parseGrades, parseGradeCategories, parseScoreRows } from '../jwxt/parse
 import { parseTrainingPlan, extractPyfadm } from '../jwxt/parsers/TrainingPlanParser';
 import { parseStudent } from '../jwxt/parsers/StudentParser';
 import { TermWeekUtils } from '../utils/TermWeekUtils';
+import { withSoftTimeout } from '../utils/SoftTimeout';
 import { ZcpRepository } from './ZcpRepository';
 import { PrivacyController } from './PrivacyController';
 import { JwxtCacheStore } from './JwxtCacheStore';
@@ -35,6 +36,9 @@ const JW_QUERY_STUDENT: string = '/sys/byshapp/api/grbg/queryXsjbxx.do';
 const JW_QUERY_CURRENT_TERM: string = '/sys/jwpubapp/modules/gg/cxmrxnxq.do';
 const TAG: string = 'JwxtRepository';
 const DOMAIN: number = 0x0000;
+/** CAS 静默续票软超时（工单 #2）：到点先回放离线缓存，换票任务后台继续，成功后 reload() 升级在线；
+ * 只作用于调用侧等待，不取消换票任务本身（DOMAIN_JW.timeoutMs 保持不变） */
+const CAS_SOFT_TIMEOUT_MS: number = 4000;
 
 /** 教务探针三态：会话有效 / 服务端应答但未登录（会话过期，可尝试 CAS 静默续票）/ 请求未达服务端（网络故障） */
 enum ProbeOutcome {
@@ -415,9 +419,21 @@ export class JwxtSessionRepository {
       AppLog.error(DOMAIN, TAG, 'tryLoadOnline stop: probe network failure');
       return false;
     }
-    if (probe === ProbeOutcome.EXPIRED && !await JwxtSessionRepository.rebootstrapViaCas()) {
-      AppLog.error(DOMAIN, TAG, 'tryLoadOnline stop: probe expired, re-bootstrap unavailable');
-      return false;
+    if (probe === ProbeOutcome.EXPIRED) {
+      // 工单 #2：4 秒软超时等待 CAS 续票，到点先按失败返回（runLoadCycle 随即回放离线缓存，
+      // 避免最长 20 秒换票期间页面空白）；换票不取消、后台继续，晚到成功时 reload() 升级为在线
+      const rebootstrap: Promise<boolean> = JwxtSessionRepository.rebootstrapViaCas();
+      const rebound: boolean = await withSoftTimeout(rebootstrap, CAS_SOFT_TIMEOUT_MS, false,
+        (ok: boolean, timedOut: boolean): void => {
+          if (timedOut && ok) {
+            AppLog.info(DOMAIN, TAG, 'late cas re-bootstrap ok, reload to upgrade online');
+            JwxtSessionRepository.reload();
+          }
+        });
+      if (!rebound) {
+        AppLog.error(DOMAIN, TAG, 'tryLoadOnline stop: probe expired, re-bootstrap unavailable (soft timeout or failed)');
+        return false;
+      }
     }
     try {
       await postForm(JW_SET_APP_ROLE, 'ROLEID=' + JW_ROLE_ID);

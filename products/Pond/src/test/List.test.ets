@@ -13,6 +13,7 @@ import examShareLinkTest from './ExamShareLink.test';
 import termWeekUtilsTest from './TermWeekUtils.test';
 import aesGcmTest from './AesGcm.test';
 import crossDomainSessionTest from './CrossDomainSession.test';
+import softTimeoutTest from './SoftTimeout.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -30,4 +31,5 @@ export default function testsuite() {
   termWeekUtilsTest();
   aesGcmTest();
   crossDomainSessionTest();
+  softTimeoutTest();
 }
