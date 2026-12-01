@@ -188,6 +188,15 @@ export class EhallRepository {
       }
       EhallRepository.sessionReady = true;
       AppLog.info(DOMAIN, TAG, 'ehall session cookie landed, poll stats during warmup');
+    } else if (!await CrossDomainSession.rewarm(DOMAIN_EHALL)) {
+      // 会话已建立时的刷新必须重新预热门户页：detail 只读服务端聚合缓存，
+      // 不重新加载预热页让页面 JS 触发重新聚合，余额永远是上次预热时的旧值（下拉刷新不更新根因）；
+      // rewarm 失败（预热页落到 CAS 登录页等）说明门户会话疑似过期：
+      // 失效会话与就绪标记后走完整重新引导（sessionReady 已置 false，重入走上方引导分支，无死循环）
+      AppLog.warn(DOMAIN, TAG, 'ehall rewarm failed, rebootstrap session');
+      EhallRepository.invalidateSession();
+      CrossDomainSession.invalidate(DOMAIN_EHALL.key);
+      return EhallRepository.runStatsLoad(retried);
     }
     try {
       // wid 疑似按用户生成：先取本账号条目清单按标题解析 wid，失败回退内置常量

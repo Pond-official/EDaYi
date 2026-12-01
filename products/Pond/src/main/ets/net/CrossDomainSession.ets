@@ -22,6 +22,8 @@ class Req {
   warmupTimer: number = -1;
   /** 已被 reset() 取消：迟到的定时器/回调据此 no-op，不再回写 ready 或结算 */
   cancelled: boolean = false;
+  /** rewarm 请求：域已就绪，仅重新加载预热页触发服务端重新聚合（不重走换票链） */
+  rewarm: boolean = false;
 
   constructor(spec: DomainSpec, resolve: (ok: boolean) => void, timer: number) {
     this.spec = spec;
@@ -103,6 +105,27 @@ export class CrossDomainSession {
     });
   }
 
+  /**
+   * 已就绪域重新预热：仅重新加载预热页停留 warmupMs（触发服务端重新聚合，如 ehall 个人数据卡片），
+   * 不重走换票链、不改变就绪标记；排队/串行语义与 ensure 一致。
+   * 域未就绪时退化为完整 ensure（引导本身含预热）；已就绪但无预热页的域无可触发，直接成功。
+   * 预热页落到 CAS 登录页（门户会话过期）按失败返回，调用方据此失效重引导。
+   */
+  static rewarm(spec: DomainSpec): Promise<boolean> {
+    if (!CrossDomainSession.ready.has(spec.key)) {
+      return CrossDomainSession.ensure(spec);
+    }
+    if (spec.warmupUrl.length === 0) {
+      return Promise.resolve(true);
+    }
+    return new Promise<boolean>((resolve: (ok: boolean) => void) => {
+      const req: Req = new Req(spec, resolve, -1);
+      req.rewarm = true;
+      CrossDomainSession.queue.push(req);
+      CrossDomainSession.pump();
+    });
+  }
+
   private static pump(): void {
     if (CrossDomainSession.current !== null || CrossDomainSession.queue.length === 0) {
       return;
@@ -121,8 +144,9 @@ export class CrossDomainSession {
     if (req === undefined) {
       return;
     }
-    // B5：排队期间该域可能已被其他请求引导完成（settle 后 ready 已就位），直接兑现不重复引导
-    if (CrossDomainSession.ready.has(req.spec.key)) {
+    // B5：排队期间该域可能已被其他请求引导完成（settle 后 ready 已就位），直接兑现不重复引导；
+    // rewarm 请求不受此短路影响——其目的就是再进一次预热页
+    if (!req.rewarm && CrossDomainSession.ready.has(req.spec.key)) {
       AppLog.info(DOMAIN, TAG, 'queue hit ready, domain: %{public}s -> ok', req.spec.key);
       req.resolve(true);
       CrossDomainSession.pump();
@@ -133,13 +157,29 @@ export class CrossDomainSession {
       CrossDomainSession.settle(false);
     }, req.spec.timeoutMs);
     CrossDomainSession.current = req;
-    if (!host.loadQuietly(req.spec.entryUrl)) {
+    // rewarm 直接加载预热页（会话已建立，无需再走换票链）；普通请求加载入口页换票
+    const url: string = req.rewarm ? req.spec.warmupUrl : req.spec.entryUrl;
+    if (!host.loadQuietly(url)) {
       // loadUrl 抛出（controller 已失效等）：按失败结算，保证 Promise 不悬挂
       clearTimeout(req.timer);
       CrossDomainSession.current = null;
       AppLog.info(DOMAIN, TAG, 'loadUrl threw, domain: %{public}s -> fail', req.spec.key);
       req.resolve(false);
       CrossDomainSession.pump();
+      return;
+    }
+    if (req.rewarm) {
+      // rewarm：进入即视为预热态，停留 warmupMs（含页面加载时间）后成功收尾；
+      // 期间 onPageEnd/onError 因 warming=true 均不再收尾，authserver 落地仍按失败结算
+      req.warming = true;
+      AppLog.info(DOMAIN, TAG, 'rewarm start: %{public}s dwell=%{public}s', req.spec.key, `${req.spec.warmupMs}`);
+      req.warmupTimer = setTimeout(() => {
+        if (req.cancelled) {
+          return;
+        }
+        CrossDomainSession.ready.add(req.spec.key);
+        CrossDomainSession.settle(true);
+      }, req.spec.warmupMs);
     }
   }
 
