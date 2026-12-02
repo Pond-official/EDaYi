@@ -89,6 +89,21 @@ export class ZcpIndicator {
   children: ZcpIndicator[] = [];
 }
 
+/**
+ * 指标内容指纹（ForEach 键生成用）：递归拼接节点与全部子树的展示维度。
+ * 一级「计算项」scoreText 恒为空，仅用 zbdm+name+scoreText 作键会命中冻结；
+ * 键并入全部展示字段后，任一内容变化（得分/上限/占比/附加分/说明/子树）即重建对应卡片/行。
+ */
+export function zcpIndicatorFingerprint(node: ZcpIndicator): string {
+  let text: string = node.zbdm + '|' + node.name + '|' + node.category + '|' + node.level +
+    '|' + node.scoreText + '|' + node.ratioPercent + '|' + node.capText + '|' + node.fixedScore +
+    '|' + node.extraGained + '|' + node.extraApplied + '|' + node.note;
+  for (const child of node.children) {
+    text += '|' + zcpIndicatorFingerprint(child);
+  }
+  return text;
+}
+
 /** 附加分明细条目（getZbFjfDetail → data[].FJFMX[]） */
 export class ZcpDetailItem {
   /** 加项名称（JXMC） */

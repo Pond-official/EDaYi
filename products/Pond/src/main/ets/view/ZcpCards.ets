@@ -12,6 +12,10 @@ export function plainError(text: string): string {
 function statusTextColor(result: ZcpResult): ResourceColor {
   const state: number = result.process.state;
   const text: string = result.process.statusText;
+  // 「不通过」含子串「通过」，须先判退回类文案再判通过，避免状态被染成通过绿
+  if (text.indexOf('不通过') >= 0) {
+    return REJECT_TEXT;
+  }
   if (state === 4 || text.indexOf('通过') >= 0) {
     return PASS_TEXT;
   }
@@ -28,6 +32,10 @@ function statusTextColor(result: ZcpResult): ResourceColor {
 function statusBgColor(result: ZcpResult): string {
   const state: number = result.process.state;
   const text: string = result.process.statusText;
+  // 「不通过」含子串「通过」，须先判退回类文案再判通过，避免状态被染成通过绿
+  if (text.indexOf('不通过') >= 0) {
+    return REJECT_BG;
+  }
   if (state === 4 || text.indexOf('通过') >= 0) {
     return PASS_BG;
   }

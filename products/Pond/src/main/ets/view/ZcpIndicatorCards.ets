@@ -1,5 +1,7 @@
-import { ZcpDetailItem, ZcpIndicator } from '../model/ZcpModels';
-import { ZcpRepository } from '../data/ZcpRepository';
+import { ZcpDetailItem, ZcpIndicator, zcpIndicatorFingerprint } from '../model/ZcpModels';
+import { ZcpRepository, ZCP_SESSION_INVALID_ERROR } from '../data/ZcpRepository';
+import { CrossDomainSession } from '../net/CrossDomainSession';
+import { DOMAIN_XGFW } from '../net/DomainSpec';
 import { PASS_TEXT } from '../theme/AppColors';
 import { cardEnterEffect } from './CardEnter';
 
@@ -70,6 +72,8 @@ class ZcpOpenDetail {
   items: ZcpDetailItem[] = [];
   /** 明细加载中 */
   loading: boolean = false;
+  /** 明细加载失败（区别于「确实无明细」的空态，展示重试入口） */
+  failed: boolean = false;
 }
 
 /**
@@ -77,6 +81,7 @@ class ZcpOpenDetail {
  * 附加项明细展开状态与获取（getZbFjfDetail，仅读接口）收敛在卡片内部：
  * @State openDetails 数组按 zbdm 记录展开项，多个附加项明细可同时展开互不挤占；
  * 收起仅由附加项行头再次点击触发（明细区内点击不冒泡收起），
+ * 明细加载失败展示「点击重试」入口（与「暂无附加分明细」空态区分），
  * 明细区内单条加分项可点按展开其说明/计分说明（默认收起）；
  * 调用方 ForEach key 只含指标数据（不并入明细状态），避免卡片重挂载导致渐入动画重复播放。
  */
@@ -116,8 +121,14 @@ export struct ZcpIndicatorCard {
     return index >= 0 ? this.openDetails[index].items : [];
   }
 
+  /** 该指标的明细是否加载失败（失败态展示「点击重试」，不与「暂无明细」混同） */
+  private isDetailFailed(zbdm: string): boolean {
+    const index: number = this.indexOfDetail(zbdm);
+    return index >= 0 && this.openDetails[index].failed;
+  }
+
   /** 附加项指标点击行头展开/收起明细：展开项记入 openDetails 并异步获取，再次点击行头移除收起 */
-  private async toggleDetail(item: ZcpIndicator): Promise<void> {
+  private toggleDetail(item: ZcpIndicator): void {
     if (item.category !== '附加项') { return; }
     const index: number = this.indexOfDetail(item.zbdm);
     if (index >= 0) {
@@ -129,13 +140,47 @@ export struct ZcpIndicatorCard {
     open.zbdm = item.zbdm;
     open.loading = true;
     this.openDetails.push(open);
-    try {
-      const items: ZcpDetailItem[] = await ZcpRepository.fetchDetail(item.zbdm);
-      this.finishDetail(item.zbdm, items);
-    } catch (error) {
-      // 明细加载失败按空明细展示，不中断页面
-      this.finishDetail(item.zbdm, []);
+    this.fetchDetail(item.zbdm);
+  }
+
+  /** 明细加载失败后点击重试：重置失败态并重新拉取 */
+  private retryDetail(zbdm: string): void {
+    const index: number = this.indexOfDetail(zbdm);
+    if (index < 0 || this.openDetails[index].loading) {
+      return;
     }
+    const open: ZcpOpenDetail = new ZcpOpenDetail();
+    open.zbdm = zbdm;
+    open.loading = true;
+    this.openDetails.splice(index, 1, open);
+    this.fetchDetail(zbdm);
+  }
+
+  /** 拉取附加分明细：网络失败/会话失效记失败态供点击重试；会话失效处理与 doLoad 保持一致 */
+  private async fetchDetail(zbdm: string): Promise<void> {
+    try {
+      const items: ZcpDetailItem[] = await ZcpRepository.fetchDetail(zbdm);
+      this.finishDetail(zbdm, items);
+    } catch (error) {
+      const err: Error = error as Error;
+      const message: string = err.message ?? `${err}`;
+      if (message.indexOf(ZCP_SESSION_INVALID_ERROR) >= 0) {
+        // CAS 会话已过期：仅失效 xgfw 单域就绪标记（不清其他域、不取消在途换票），下次获取重新走隐藏 Web 换票
+        ZcpRepository.clearSession();
+        CrossDomainSession.invalidate(DOMAIN_XGFW.key);
+      }
+      this.failDetail(zbdm);
+    }
+  }
+
+  /** 明细获取失败：标记失败态展示重试入口（加载期间已收起或卡片重建则丢弃） */
+  private failDetail(zbdm: string): void {
+    const index: number = this.indexOfDetail(zbdm);
+    if (index < 0) { return; }
+    const failed: ZcpOpenDetail = new ZcpOpenDetail();
+    failed.zbdm = zbdm;
+    failed.failed = true;
+    this.openDetails.splice(index, 1, failed);
   }
 
   /** 明细获取完成：替换展开条目；加载期间已收起（或卡片重建）则丢弃 */
@@ -219,6 +264,14 @@ export struct ZcpIndicatorCard {
             .fontColor($r('sys.color.ohos_id_color_text_secondary'))
         }
         .alignItems(VerticalAlign.Center)
+      } else if (this.isDetailFailed(zbdm)) {
+        Text('附加分明细加载失败，点击重试')
+          .fontSize(12)
+          .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+          .padding({ top: 2, bottom: 2 })
+          .onClick(() => {
+            this.retryDetail(zbdm);
+          })
       } else if (this.detailItemsOf(zbdm).length === 0) {
         Text('暂无附加分明细')
           .fontSize(12)
@@ -379,7 +432,7 @@ export struct ZcpIndicatorCard {
       }
       ForEach(item.children, (child: ZcpIndicator) => {
         this.level3Row(child)
-      }, (child: ZcpIndicator) => child.zbdm + child.name + child.scoreText)
+      }, (child: ZcpIndicator) => zcpIndicatorFingerprint(child))
       if (this.isDetailOpen(item.zbdm)) {
         this.detailArea(item.zbdm)
       }
@@ -413,7 +466,7 @@ export struct ZcpIndicatorCard {
         .margin({ bottom: 2 })
       ForEach(this.root.children, (child: ZcpIndicator) => {
         this.level2Row(child)
-      }, (child: ZcpIndicator) => child.zbdm + child.name + child.scoreText)
+      }, (child: ZcpIndicator) => zcpIndicatorFingerprint(child))
       if (this.root.children.length === 0) {
         Text('暂无子指标')
           .fontSize(12)

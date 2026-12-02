@@ -1,6 +1,6 @@
 import { display, window } from '@kit.ArkUI';
 import { safeShowToast } from '../utils/Toast';
-import { ZcpIndicator, ZcpResult } from '../model/ZcpModels';
+import { ZcpIndicator, ZcpResult, zcpIndicatorFingerprint } from '../model/ZcpModels';
 import { ZcpRepository, ZCP_SESSION_INVALID_ERROR } from '../data/ZcpRepository';
 import { FrostBand, FROST_BAND_HEIGHT, frostTopInsetVp } from './FrostBand';
 import { plainError, ZcpCtxCard, ZcpErrorCard, ZcpIdleCard, ZcpLoadingCard, ZcpOfflineBanner, ZcpRadarCard } from './ZcpCards';
@@ -155,8 +155,9 @@ export struct ZcpView {
         CrossDomainSession.invalidate(DOMAIN_XGFW.key);
       }
       if (this.result !== null) {
-        // 已在展示数据（缓存回放）时刷新失败保持现状
+        // 已在展示数据（缓存回放）时刷新失败保持现状，toast 提示避免误以为刷新成功
         this.phase = 'loaded';
+        safeShowToast(this.getUIContext(), '刷新失败，仍显示原数据');
         return;
       }
       const cached: ZcpResult | null = ZcpRepository.loadCache();
@@ -320,7 +321,7 @@ export struct ZcpView {
           Column() {
             ForEach(this.result.indicators, (root: ZcpIndicator) => {
               ZcpIndicatorCard({ root: root })
-            }, (root: ZcpIndicator) => root.zbdm + root.name + root.scoreText)
+            }, (root: ZcpIndicator) => zcpIndicatorFingerprint(root))
             if (this.result.indicators.length === 0) {
               Text('暂无测评指标数据')
                 .fontSize(13)
@@ -383,7 +384,7 @@ export struct ZcpView {
                 ZcpRadarCard({ result: this.result })
                 ForEach(this.result.indicators, (root: ZcpIndicator) => {
                   ZcpIndicatorCard({ root: root })
-                }, (root: ZcpIndicator) => root.zbdm + root.name + root.scoreText)
+                }, (root: ZcpIndicator) => zcpIndicatorFingerprint(root))
                 if (this.result.indicators.length === 0) {
                   Text('暂无测评指标数据')
                     .fontSize(13)
