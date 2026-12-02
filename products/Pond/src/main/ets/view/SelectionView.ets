@@ -48,6 +48,8 @@ export struct SelectionView {
   @State isRefreshing: boolean = false;
   /** 搜索代际：每次新搜索递增，使在途"加载更多"的旧结果作废，防止旧响应拼进新列表 */
   private searchGeneration: number = 0;
+  /** 已提交生效的关键词（上次搜索实际使用）：「加载更多」一律用它，防止输入框未提交文本混入当前列表 */
+  private appliedKeyword: string = '';
   /** 状态栏避让区高度（px）：沉浸式全屏下内容顶部让位计算用 */
   @StorageProp('jwSafeTopPx') safeTopPx: number = 0;
   /** Refresh 布局高度：初始取屏幕高度，旋转后由窗口尺寸事件刷新（display 快照在旋转瞬间滞后） */
@@ -268,10 +270,12 @@ export struct SelectionView {
     }
     // 新搜索开始：作废在途"加载更多"的结果，避免旧关键词的下一页拼进新列表
     this.searchGeneration = this.searchGeneration + 1;
+    // 记住本次实际提交的关键词，「加载更多」用它续拉，与输入框当前未提交文本无关
+    this.appliedKeyword = this.keywordInput.trim();
     this.coursesLoading = true;
     try {
       const result: CourseListResult =
-        await SelectionRepository.loadCourses(this.keywordInput.trim(), this.pageNumber, PAGE_SIZE);
+        await SelectionRepository.loadCourses(this.appliedKeyword, this.pageNumber, PAGE_SIZE);
       if (this.pageNumber <= 1) {
         this.courses = result.courses;
       } else {
@@ -293,9 +297,10 @@ export struct SelectionView {
     if (!this.hasMoreCourses()) {
       return;
     }
-    // 捕获发起时的代际与关键词：await 期间用户发起新搜索则丢弃本次结果
+    // 捕获发起时的代际：await 期间用户发起新搜索则丢弃本次结果；
+    // 关键词用已提交值（当前列表的构成关键词），输入框改字未点搜索不影响续拉
     const generation: number = this.searchGeneration;
-    const keyword: string = this.keywordInput.trim();
+    const keyword: string = this.appliedKeyword;
     this.moreLoading = true;
     this.pageNumber = this.pageNumber + 1;
     try {

@@ -358,7 +358,8 @@ export class SelectionRepository {
       AppLog.warn(DOMAIN, TAG, '%{public}s: code=%{public}s msg=%{public}s', apiName, `${raw.code ?? -1}`, msg);
       throw new Error(msg);
     }
-    if (raw.data === undefined) {
+    // 空数据服务端可能返回 data:null（如空已选列表），与 undefined 一并拦截，避免 "not iterable" 类技术报错
+    if (raw.data === undefined || raw.data === null) {
       throw new Error('服务未返回数据');
     }
     return raw.data;
