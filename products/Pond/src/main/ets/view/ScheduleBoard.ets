@@ -273,7 +273,7 @@ export struct ScheduleBoard {
           .fontColor(TEXT_DARK)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }, (cell: ScheduleCellInfo) => 'stack' + cell.courseSerialNo + cell.startSection)
+      }, (cell: ScheduleCellInfo) => 'stack' + cell.courseSerialNo + '-' + cell.startSection + '-' + cell.courseName)
       Text(startingCells[0].location)
         .fontSize(9)
         .fontColor(TEXT_MEDIUM)
@@ -318,7 +318,7 @@ export struct ScheduleBoard {
           .width(this.dayCellWidth)
           .height(this.slotHeight(day, index + 1))
         }
-      }, (label: string, index: number) => 'day' + day + '-period' + index)
+      }, (label: string, index: number) => 'day' + day + '-period' + index + '-w' + this.displayedWeek())
     }
     .width(this.dayCellWidth)
   }
