@@ -171,6 +171,7 @@ struct LibraryIndex {
       return;
     }
     this.renewingLoanId = record.loanId;
+    let renewed: boolean = false;
     try {
       const result: RenewResult = await LibraryRepository.renewLoan([record.loanId]);
       if (result.failCount > 0) {
@@ -178,11 +179,9 @@ struct LibraryIndex {
         const reason: string = keys.length > 0 ? result.failReasons[keys[0]] : '';
         this.showToast(reason.length > 0 ? '续借失败：' + reason : '续借失败，请稍后重试');
       } else {
+        renewed = true;
         this.showToast('已续借《' + record.title + '》');
       }
-      const loans: LoanPage = await LibraryRepository.fetchLoans();
-      this.loans = loans;
-      EhallRepository.updateLoanCount(loans.numFound);
     } catch (error) {
       const message: string = `${error}`;
       if (message.indexOf(LIBSP_SESSION_INVALID) >= 0) {
@@ -191,6 +190,21 @@ struct LibraryIndex {
       this.showToast('续借失败，请稍后重试');
     }
     this.renewingLoanId = 0;
+    if (!renewed) {
+      return;
+    }
+    // 列表刷新与续借请求分离：续借已成功，刷新失败不得覆盖成功提示误导用户
+    try {
+      const loans: LoanPage = await LibraryRepository.fetchLoans();
+      this.loans = loans;
+      EhallRepository.updateLoanCount(loans.numFound);
+    } catch (error) {
+      const message: string = `${error}`;
+      if (message.indexOf(LIBSP_SESSION_INVALID) >= 0) {
+        LibraryRepository.clearToken();
+      }
+      this.showToast('续借已提交，列表刷新失败，请下拉刷新');
+    }
   }
 
   private showToast(message: string): void {

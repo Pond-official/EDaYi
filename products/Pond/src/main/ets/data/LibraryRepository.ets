@@ -19,8 +19,10 @@ import {
 
 const TAG: string = 'LibraryRepository';
 const DOMAIN: number = 0x0000;
-/** 列表单页拉取条数（借阅/历史各一页拉全，学生场景足够） */
+/** 列表单页拉取条数（借阅单页拉全；历史按 numFound 分页拉全） */
 const LIST_ROWS: number = 50;
+/** 借阅历史分页拉全的防御性页数上限（异常报文 numFound 膨胀时不无限请求） */
+const HISTORY_PAGE_LIMIT: number = 20;
 
 /** 借阅列表请求体（loanList / loanHistoryList 共用） */
 interface LoanQueryBody {
@@ -75,14 +77,33 @@ export class LibraryRepository {
   /** 当前在借列表（rows 条/页，单页拉全） */
   static async fetchLoans(): Promise<LoanPage> {
     const text: string = await libRequest(LibraryRepository.requireToken(), '/find/loanInfo/loanList',
-      http.RequestMethod.POST, JSON.stringify(LibraryRepository.queryBody()));
+      http.RequestMethod.POST, JSON.stringify(LibraryRepository.queryBody(1)));
     return LibraryRepository.parseLoanPage(text);
   }
 
-  /** 借阅历史列表（rows 条/页，单页拉全） */
+  /** 借阅历史列表：按首页 numFound 分页拉全（头部统计与行数一致），防御性上限 20 页 */
   static async fetchHistory(): Promise<LoanPage> {
+    const merged: LoanPage = await LibraryRepository.fetchHistoryPage(1);
+    const total: number = merged.numFound;
+    let collected: number = merged.records.length;
+    const lastPage: number = Math.min(Math.ceil(total / LIST_ROWS), HISTORY_PAGE_LIMIT);
+    for (let page: number = 2; collected < total && page <= lastPage; page++) {
+      const part: LoanPage = await LibraryRepository.fetchHistoryPage(page);
+      if (part.records.length === 0) {
+        break;
+      }
+      for (const record of part.records) {
+        merged.records.push(record);
+      }
+      collected += part.records.length;
+    }
+    return merged;
+  }
+
+  /** 借阅历史单页请求（fetchHistory 分页循环内调用） */
+  private static async fetchHistoryPage(page: number): Promise<LoanPage> {
     const text: string = await libRequest(LibraryRepository.requireToken(), '/find/loanInfo/loanHistoryList',
-      http.RequestMethod.POST, JSON.stringify(LibraryRepository.queryBody()));
+      http.RequestMethod.POST, JSON.stringify(LibraryRepository.queryBody(page)));
     return LibraryRepository.parseLoanPage(text);
   }
 
@@ -100,10 +121,10 @@ export class LibraryRepository {
     return LibraryRepository.parseRenewResult(text);
   }
 
-  /** 列表请求体（三个借阅列表接口共用一套参数） */
-  private static queryBody(): LoanQueryBody {
+  /** 列表请求体（三个借阅列表接口共用一套参数；page 由调用方传入） */
+  private static queryBody(page: number): LoanQueryBody {
     const body: LoanQueryBody = {
-      page: 1,
+      page: page,
       rows: LIST_ROWS,
       searchType: 1,
       searchContent: '',

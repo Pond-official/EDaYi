@@ -38,7 +38,9 @@ export function LibraryLoansCard(params: LibraryLoansCardParams) {
           params.onRenew(record);
         })
       }, (record: LoanRecord) => 'loan' + record.loanId + ':' + record.normReturnDate
-        + ':' + record.renewTimes + ':' + record.overdueDays)
+        + ':' + record.renewTimes + ':' + record.overdueDays
+        // 续借中标志并入行键：值变化时重建该行，行内 LoadingProgress 才会随续借状态出现/消失
+        + ':' + (params.renewingLoanId === record.loanId ? 'renewing' : 'idle'))
     }
   }
   .width('100%')
