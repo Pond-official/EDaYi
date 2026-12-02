@@ -337,7 +337,7 @@ struct ScheduleCardLarge {
           .width('100%')
           .layoutWeight(this.slotWeight(day, period))
         }
-      }, (period: number) => 'day' + day + '-period' + period)
+      }, (period: number) => 'day' + day + '-period' + period + (this.showNextWeek ? '-next' : '-cur'))
     }
     .width('100%')
     .height('100%')
