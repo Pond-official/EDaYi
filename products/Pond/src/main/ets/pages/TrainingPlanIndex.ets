@@ -117,11 +117,11 @@ struct TrainingPlanIndex {
     return 90 + Math.min(index, 4) * 60;
   }
 
-  /** 分组内容指纹：课程名+性质+考核+学期+成绩拼接，内容变化时 ForEach key 变化以重建分组 */
+  /** 分组内容指纹：课程名+学分+性质+考核+学期+成绩拼接，内容变化时 ForEach key 变化以重建分组 */
   private sectionFingerprint(items: PlanCourse[]): string {
     let fp: string = String(items.length);
     for (const course of items) {
-      fp += '|' + course.courseName + course.natureText + course.examTypeText + course.plannedTerm + course.scoreView;
+      fp += '|' + course.courseName + course.credit + course.natureText + course.examTypeText + course.plannedTerm + course.scoreView;
     }
     return fp;
   }
@@ -391,7 +391,7 @@ struct TrainingPlanIndex {
       .padding({ bottom: 4 })
       ForEach(section.courses, (course: PlanCourse) => {
         this.planRow(course)
-      }, (course: PlanCourse) => course.courseName + course.natureText + course.examTypeText + course.plannedTerm + course.scoreView)
+      }, (course: PlanCourse) => course.courseName + course.credit + course.natureText + course.examTypeText + course.plannedTerm + course.scoreView)
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -488,6 +488,13 @@ struct TrainingPlanIndex {
           ForEach(this.visibleSections, (section: PlanSectionData, index: number) => {
             this.planSection(section, this.sectionEnterDelay(index))
           }, (section: PlanSectionData) => section.name + '|' + this.sectionFingerprint(section.courses))
+          // 筛选组合无匹配：全量非空但可见分组为空时提示调整筛选（全量空的空态在下方）
+          if (this.visibleSections.length === 0 && this.totalCourses() > 0) {
+            Text('无匹配课程，请调整筛选')
+              .fontSize(12)
+              .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+              .padding({ top: 24, bottom: 24 })
+          }
           if (this.totalCourses() === 0) {
             Text(this.dataMode === 'online' ? '暂无培养计划数据' :
               (this.dataMode === 'offlineCache' ? '暂无缓存培养计划' : '登录教务系统后可查看培养计划'))

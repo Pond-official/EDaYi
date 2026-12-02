@@ -339,6 +339,9 @@ export struct HomeView {
       } else {
         safeShowToast(this.getUIContext(), '刷新失败，请稍后重试');
       }
+    }).catch(() => {
+      // 仓库层持久化尾部在 try 外抛错时 Promise 拒绝：收起转圈，避免 Refresh 永久刷新态
+      this.isRefreshing = false;
     });
   }
 
